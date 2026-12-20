@@ -29,7 +29,7 @@ This repository packages those steps into a reproducible Docker Compose setup, s
 
 ## How it works
 
-- The `Dockerfile` builds a Debian slim image, creates a non-root `dev` user and installs the CLI with the official installer (`curl -fsSL https://releases.perplexity.ai/install.sh | sh`).
+- The `Dockerfile` builds a Debian slim image with common development tooling (git, build tools, Python, Node.js, jq, ripgrep and more), creates a non-root `dev` user and installs the CLI with the official installer (`curl -fsSL https://releases.perplexity.ai/install.sh | sh`).
 - The installer requires `openssl`. It verifies a SHA-256 checksum and a signature on the real installer and aborts on mismatch.
 - `docker-compose.yml` mounts your project folder at `/workspace` and keeps the home directory in a named volume (`pplx-home`), so your login survives restarts.
 
@@ -59,57 +59,7 @@ Then return to Perplexity and select the device (hostname `perplexity-dev`).
 |---|---|---|
 | `PROJECT_DIR` | `./project` | Absolute host path mounted at `/workspace` |
 
-### Dockerfile
-
-```dockerfile
-FROM debian:bookworm-slim
-
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
-      curl ca-certificates openssl git procps \
- && rm -rf /var/lib/apt/lists/*
-
-ARG USERNAME=dev
-RUN useradd -m -s /bin/bash ${USERNAME}
-USER ${USERNAME}
-ENV HOME=/home/${USERNAME}
-ENV PATH="${HOME}/.local/bin:${HOME}/bin:${PATH}"
-WORKDIR /workspace
-
-RUN curl -fsSL https://releases.perplexity.ai/install.sh | sh
-
-CMD ["bash"]
-```
-
-### docker-compose.yml
-
-```yaml
-services:
-  perplexity-cli:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: perplexity-cli:local
-    container_name: perplexity-cli
-    hostname: perplexity-dev
-    working_dir: /workspace
-    stdin_open: true
-    tty: true
-    volumes:
-      - ${PROJECT_DIR:-./project}:/workspace
-      - pplx-home:/home/dev
-    restart: unless-stopped
-    command: ["sleep", "infinity"]
-
-volumes:
-  pplx-home:
-```
-
-### .env.example
-
-```env
-PROJECT_DIR=/home/you/my-project
-```
+See `.env.example`, `Dockerfile` and `docker-compose.yml` in this repository for the full configuration.
 
 ## Usage
 
@@ -141,7 +91,7 @@ docker compose up -d
 
 | Problem | Fix |
 |---|---|
-| `openssl is required` during build | Keep `openssl` in the `apt-get install` list |
+| `openssl is required` during build | Rebuild with `--no-cache`; `openssl` is installed in the Dockerfile |
 | Checksum or signature failure | Retry; check for a proxy altering downloads. Do not bypass the check |
 | `perplexity: command not found` | Make sure `PATH` includes `~/.local/bin` and `~/bin`, or rebuild |
 | Login lost after restart | Ensure the `pplx-home` volume was not removed |
@@ -151,5 +101,3 @@ docker compose up -d
 ## FAQ
 
 **Is the container my computer?** No. Perplexity sees it as its own Linux device with access to the mounted folder and the tools in the image. To expose your whole machine, run the three CLI steps directly on the host.
-
-**My project needs Node, Python or other tools.** Add them to the `apt-get install` line or add `RUN` steps in the `Dockerfile`.
