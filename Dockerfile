@@ -15,13 +15,27 @@ RUN apt-get update \
 
 ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
 
+# Match the host user so files in /workspace stay writable
 ARG USERNAME=dev
-RUN useradd -m -s /bin/bash ${USERNAME}
+ARG HOST_UID=1000
+ARG HOST_GID=1000
+RUN groupadd -o -g ${HOST_GID} ${USERNAME} \
+ && useradd -o -m -u ${HOST_UID} -g ${HOST_GID} -s /bin/bash ${USERNAME} \
+ && mkdir -p /opt/pplx /workspace \
+ && chown ${USERNAME}:${USERNAME} /opt/pplx /workspace
+
+COPY --chmod=755 entrypoint.sh /usr/local/bin/pplx-entrypoint
+
 USER ${USERNAME}
 ENV HOME=/home/${USERNAME}
 ENV PATH="${HOME}/.local/bin:${HOME}/bin:${PATH}"
 WORKDIR /workspace
 
-RUN curl -fsSL https://releases.perplexity.ai/install.sh | sh
+# Install the CLI, fail the build if it is not on PATH, and record the build id
+RUN curl -fsSL https://releases.perplexity.ai/install.sh | sh \
+ && command -v perplexity \
+ && date +%s > /opt/pplx/build-id \
+ && cp /opt/pplx/build-id "${HOME}/.pplx-build-id"
 
+ENTRYPOINT ["/usr/local/bin/pplx-entrypoint"]
 CMD ["bash"]
