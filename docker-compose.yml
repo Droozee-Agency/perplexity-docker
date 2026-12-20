@@ -1,0 +1,19 @@
+services:
+  perplexity-cli:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: perplexity-cli:local
+    container_name: perplexity-cli
+    hostname: perplexity-dev
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    volumes:
+      - ${PROJECT_DIR:-./project}:/workspace
+      - pplx-home:/home/dev
+    restart: unless-stopped
+    command: ["sleep", "infinity"]
+
+volumes:
+  pplx-home:
